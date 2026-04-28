@@ -1,0 +1,65 @@
+[package]
+name = "cyrius-brynns-tale"
+version = "${file:VERSION}"
+description = "Brynn's Tale — original mythic-modern game in Cyrius. A wife uses a time-rewind power to save her husband from dying; the cost is herself."
+license = "GPL-3.0-only"
+repository = "https://github.com/MacCracken/cyrius-brynns-tale"
+language = "cyrius"
+cyrius = "5.7.9"
+
+# Brynn's Tale is original IP. Pivoted from "Braid reimplementation from
+# observation" on 2026-04-26 — see docs/adr/0003-pivot-to-original-mythic-modern-ip.md.
+# Directory + package rename from `cyrius-braid` to `cyrius-brynns-tale`
+# completed in the same pivot session.
+#
+# Three-act structure (see docs/adr/0004-two-perspective-diptych-structure.md):
+#   Act 1 — Brynn's Tale (backward narrative; rewind, six variants)
+#   Act 2 — Husband's Tale (forward narrative; Bleed + irreversible-forward)
+#   Act 3 — THEM (NG+, full toolkit, alchemical rebis after Phoenix-rebirth)
+#
+# Dep chain:
+#   mabda       — GPU rendering (sprite + parallax + Bleed visual register)
+#   kiran       — game engine (ECS, scene hierarchy, input)
+#   impetus     — physics (platforming + boss-fight verb composition)
+#   shravan     — audio codec (original score + ambient + Phoenix-rebirth bespoke music)
+#   hisab       — vector / transform math
+#   sankoch     — save-file compression (act state, NG+ unlock, merger flag)
+#   sigil       — save-file integrity hash
+#   all folded into Cyrius stdlib as of v5.6.x; stdlib list below is enough
+
+[build]
+entry = "src/main.cyr"
+test = "src/test.cyr"
+output = "cyrius-brynns-tale"
+
+# Stdlib list for the scaffold only — trimmed to what's actually
+# folded into Cyrius stdlib today (verified against `cyrius init`
+# defaults at v5.7.9, plus the game-specific extensions we know we'll need:
+# mabda for GPU, sankoch + sigil for save-file work). Sibling crates not
+# yet folded (hisab, shravan, kiran, impetus) will join either as stdlib
+# additions (same path sankoch / sigil / patra took) or as
+# `[deps.<name>]` git blocks when gameplay code that uses them lands.
+# Adding them pre-emptively breaks `cyrius deps` because the resolver
+# won't find them in the cache yet.
+[deps]
+stdlib = [
+    "syscalls",
+    "alloc",
+    "fmt",
+    "io",
+    "fs",
+    "str",
+    "string",
+    "vec",
+    "args",
+    "hashmap",
+    "process",
+    "thread",
+    "fnptr",
+    "chrono",
+    "tagged",
+    "assert",
+    "mabda",
+    "sankoch",
+    "sigil",
+]
