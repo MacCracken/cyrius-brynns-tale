@@ -15,7 +15,7 @@
 - **Language**: Cyrius (toolchain pinned in `cyrius.cyml [package].cyrius`)
 - **Version**: `VERSION` at the project root is the source of truth
 - **Genesis repo**: [agnosticos](https://github.com/MacCracken/agnosticos)
-- **Standards**: [First-Party Standards](https://github.com/MacCracken/agnosticos/blob/main/docs/development/applications/first-party-standards.md) · [First-Party Documentation](https://github.com/MacCracken/agnosticos/blob/main/docs/development/applications/first-party-documentation.md)
+- **Standards**: `first-party-standards.md` and `first-party-documentation.md` in `docs/development/first-party/` of an agnosticos checkout (that folder is not on GitHub)
 
 ## Goal
 
@@ -25,7 +25,7 @@ Ship an original mythic-modern game with a tightly-coupled mechanic-narrative sp
 2. **Bleed + irreversible-forward on the husband's side** — forward time, no rewind; Bleed as witness-of-the-past discipline; every present choice final.
 3. **NG+ as the alchemical wedding** — Phoenix-rebirth at end of Act 2 produces THEM (the rebis); Act 3 is THEM with the full toolkit retracing the path, climaxing in the rubedo / cosmic-recognition true ending.
 
-The full design framework lives across [ADR 0003](docs/adr/0003-pivot-to-original-mythic-modern-ip.md), [ADR 0004](docs/adr/0004-two-perspective-diptych-structure.md), [ADR 0005](docs/adr/0005-verb-sets-per-half.md), [ADR 0006](docs/adr/0006-boss-tier-philosophy.md), and [ADR 0007](docs/adr/0007-phoenix-rebirth-and-rebis-integration.md). The visual + iconographic + audio register lives across [ADR 0008](docs/adr/0008-visual-register-byzantine-icon-modern-line-life-like-grounding.md), [ADR 0009](docs/adr/0009-metal-hierarchy-composite-weapon.md), [ADR 0010](docs/adr/0010-dashuri-dove-iconography-final-coo.md), and [ADR 0011](docs/adr/0011-musical-cue-grammar.md). Read all eleven before any non-trivial design work.
+The full design framework lives across [ADR 0003](docs/adr/0003-pivot-to-original-mythic-modern-ip.md), [ADR 0004](docs/adr/0004-two-perspective-diptych-structure.md), [ADR 0005](docs/adr/0005-verb-sets-per-half.md), [ADR 0006](docs/adr/0006-boss-tier-philosophy.md), and [ADR 0007](docs/adr/0007-phoenix-rebirth-and-rebis-integration.md). The visual + iconographic + audio register lives across [ADR 0008](docs/adr/0008-visual-register-byzantine-icon-modern-line-life-like-grounding.md), [ADR 0009](docs/adr/0009-metal-hierarchy-composite-weapon.md), [ADR 0010](docs/adr/0010-dashuri-dove-iconography-final-coo.md), and [ADR 0011](docs/adr/0011-musical-cue-grammar.md). Read all nine before any non-trivial design work.
 
 ## Current State
 
@@ -43,9 +43,9 @@ Project was scaffolded with `cyrius init cyrius-braid` and renamed to `cyrius-br
 ## Quick Start
 
 ```bash
-cyrius deps                                                     # resolve sibling deps
+cyrius deps                                                     # fill lib/ from cyrius.cyml
 cyrius build src/main.cyr build/cyrius-brynns-tale             # build
-cyrius test src/test.cyr                                        # unit tests
+cyrius test                                                     # src/test.cyr + tests/*.tcyr
 CYRIUS_DCE=1 cyrius build src/main.cyr build/cyrius-brynns-tale # release-parity build
 ```
 
@@ -96,7 +96,7 @@ Every gameplay mechanic gets manual playtest before the patch ships. Unit tests 
 
 ## Rules (Hard Constraints)
 
-- **Read the genesis repo's CLAUDE.md first** — [agnosticos/CLAUDE.md](https://github.com/MacCracken/agnosticos/blob/main/CLAUDE.md)
+- **Read the genesis repo's CLAUDE.md first** — `CLAUDE.md` at the root of an agnosticos checkout (it is not on GitHub)
 - **Read ADRs 0003–0011 before non-trivial design work** — the framework is documented; don't reinvent it. 0003–0007 cover story / verbs / boss tier / Phoenix-rebirth + rebis; 0008–0011 cover visual register / metal hierarchy + composite weapon / dashuri + dove iconography + final coo / musical cue grammar.
 - **Do not commit or push** — the user handles all git operations
 - **NEVER use `gh` CLI** — use `curl` to the GitHub API if needed
@@ -104,26 +104,26 @@ Every gameplay mechanic gets manual playtest before the patch ships. Unit tests 
 - Do not reverse-engineer any external IP's binary — original work, period
 - Do not add FFI. No SDL, no OpenAL, no miniaudio — mabda / shravan / kiran / impetus carry it
 - Do not inline volatile state in this file — `docs/development/state.md`
-- Do not bypass `cyrius build` with raw `cc5` invocations
+- Do not bypass `cyrius build` with raw `cycc` invocations
 - **Do not ship branching endings.** The Tale's mythic claim is single-spine; soft-fail in everyday play already gives outcome-variety per scene. The ending is canonical (Phoenix-rebirth at end of Act 2, rubedo at end of Act 3).
 - **Do not break the verb-locked-per-act discipline.** Brynn doesn't get Bleed; the husband doesn't get rewind; only THEM in NG+ has both. Cross-contamination breaks the diptych.
 
 ## Cyrius Conventions
 
-- `var buf[N]` is N **bytes**, not N elements
+- `var buf[N]` in a function is N **bytes**; at module scope it is N × 8 bytes. For N words in either place, write `var buf: i64[N]`
 - Time-rewind ring-buffer sizing: document per-frame world-state bytes × target window in `docs/architecture/` when M1-equivalent work lands
-- `&&` / `||` short-circuit; mixed requires parens
-- No closures — named functions
-- No negative literals — `(0 - N)`, not `-N`
-- Test exit pattern: `syscall(60, assert_summary())`
+- `&&` / `||` short-circuit; in a mix without parens, `&&` binds first
+- Closures: `var f = |x| x + k;`, called as `callptr(f, 4)`
+- Negative literals work: `-5`
+- A program ends in a bare `_entry();`, which calls `sys_exit_group(main())`. Not `syscall(60, …)`: 60 is `winsize` on AGNOS, and on Linux it ends only the calling thread
+- A test exits 1 on any failure, not with the count from `assert_summary()`: an exit status has 8 bits, so 256 failures would read as a pass
 
 ## Docs
 
 - [`docs/adr/`](docs/adr/) — architecture decision records. *Why did we choose X over Y?* Active set: ADRs 0003–0011 (the design framework — story / verbs / boss tier / Phoenix-rebirth + rebis, then visual register / metal hierarchy + composite weapon / dashuri + dove iconography + final coo / musical cue grammar). Superseded set: ADRs 0001–0002 (pre-pivot framing, retained as historical record).
 - [`docs/architecture/`](docs/architecture/) — non-obvious constraints and quirks (time-rewind buffer sizing, Bleed visual-register coupling, NG+ verb-composition rules)
 - [`docs/design/`](docs/design/) — design notes (per-world variant design, per-boss design, art-direction notes, music-direction notes)
-- [`docs/guides/`](docs/guides/) — task-oriented how-tos
-- [`docs/examples/`](docs/examples/) — runnable examples
+- `docs/guides/` (task-oriented how-tos) and `docs/examples/` (runnable examples) do not exist yet; create them with their first file
 - [`docs/development/roadmap.md`](docs/development/roadmap.md) — milestone sequence (per act)
 - [`docs/development/state.md`](docs/development/state.md) — **live state snapshot**
 - [`CHANGELOG.md`](CHANGELOG.md) — source of truth for all changes

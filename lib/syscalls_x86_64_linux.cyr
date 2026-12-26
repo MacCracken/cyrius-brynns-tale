@@ -10,7 +10,9 @@
 # `arch/x86/include/uapi/asm/stat.h` values.
 #
 # Cyrius re-implementation of agnosys syscall bindings.
-# Constants use enums to avoid gvar_toks overflow (64 slot limit).
+# Constants are enums so they fold to compile-time literals: no data slot and no load, and a
+# syscall number spelled with one is a LITERAL to the compiler's per-target syscall routing (a
+# `var` number is not — parse/expr/callee.cyr's non-literal-number warning). CHANGELOG [6.6.11]
 
 # ================================================================
 # Syscall numbers (x86_64)
@@ -22,8 +24,12 @@ enum SysNr {
     SYS_CLOSE = 3;
     SYS_STAT = 4;
     SYS_FSTAT = 5;
+    SYS_POLL = 7;           # 6.7.14: fd_wait_ready's number, named (the native-region warning)
     SYS_LSEEK = 8;
     SYS_MMAP = 9;
+    # v6.6.4: was a raw 73 in lib/io.cyr, and a raw NATIVE 32 on its aarch64 arm that the
+    # raw-literal diagnostic flagged on every aarch64 build of anything including io.cyr.
+    SYS_FLOCK = 73;
     SYS_BRK = 12;
     SYS_RT_SIGPROCMASK = 14;
     SYS_IOCTL = 16;
@@ -39,13 +45,20 @@ enum SysNr {
     SYS_WAIT4 = 61;
     SYS_KILL = 62;
     SYS_UNAME = 63;
+    SYS_SYSINFO = 99;
     SYS_FCNTL = 72;
+    SYS_FSYNC = 74;
+    SYS_FDATASYNC = 75;
     SYS_GETCWD = 79;
     SYS_CHDIR = 80;
+    SYS_FCHDIR = 81;        # → sys_fchdir (6.7.20)
     SYS_MKDIR = 83;
     SYS_RMDIR = 84;
     SYS_UNLINK = 87;
+    SYS_SYMLINK = 88;
+    SYS_READLINK = 89;
     SYS_CHMOD = 90;
+    SYS_FCHMOD = 91;
     SYS_GETUID = 102;
     SYS_GETGID = 104;
     SYS_SETUID = 105;
@@ -55,6 +68,9 @@ enum SysNr {
     SYS_GETPPID = 110;
     SYS_SETSID = 112;
     SYS_SETGROUPS = 116;
+    SYS_SETRESUID = 117;
+    SYS_SETRESGID = 119;
+    SYS_PRCTL = 157;
     SYS_SYNC = 162;
     SYS_MOUNT = 165;
     SYS_UMOUNT2 = 166;
@@ -69,9 +85,144 @@ enum SysNr {
     SYS_CLONE = 56;
     SYS_MUNMAP = 11;
     SYS_FUTEX = 202;
+    SYS_CLOCK_GETTIME = 228;      # → sys_clock_gettime (6.7.22)
     SYS_GETTID = 186;
     SYS_SET_TID_ADDRESS = 218;
     SYS_EXIT_GROUP = 231;
+    # v5.7.35 (agnosys-surfaced — drm/luks/security)
+    SYS_GETDENTS64 = 217;
+    # v5.11.0 (kavach-surfaced — sandbox post-fork hardening)
+    SYS_SECCOMP = 317;
+    SYS_GETRANDOM = 318;
+    SYS_EXECVEAT = 322;
+    # 6.7.20 — Linux 5.2's fd-based mount API (past 424 the table is shared by every arch, so
+    # one number each and no ESYSXLAT row). Wrappers: lib/syscalls_linux_common.cyr.
+    SYS_OPEN_TREE = 428;
+    SYS_MOVE_MOUNT = 429;
+    SYS_FSOPEN = 430;
+    SYS_FSCONFIG = 431;
+    SYS_FSMOUNT = 432;
+    SYS_PIDFD_OPEN = 434;         # pidfd_open(pid, flags) → fd readable on child exit (Linux 5.3+)
+    SYS_LANDLOCK_CREATE_RULESET = 444;
+    SYS_LANDLOCK_ADD_RULE = 445;
+    SYS_LANDLOCK_RESTRICT_SELF = 446;
+    # v5.11.18 (kybernet 1.1.5-surfaced — sd_notify dgram + supervisor IPC).
+    # See aarch64 peer + CHANGELOG [5.11.18].
+    SYS_SOCKET = 41;
+    SYS_SOCKETPAIR = 53;
+    SYS_SETSOCKOPT = 54;
+    SYS_CONNECT = 42;
+    SYS_RECVFROM = 45;
+    SYS_RECVMSG = 47;
+    SYS_BIND = 49;
+    SYS_LISTEN = 50;
+    # v6.4.64: the socket band's last gap. Consumers had no wrapper, so sandhi 1.9.0
+    # hardcoded a raw `syscall(52, ...)` — which is correct HERE (x86 52 IS getpeername)
+    # but silently became fchmod on aarch64. Native x86 numbers; no translation needed.
+    SYS_GETSOCKNAME = 51;
+    SYS_GETPEERNAME = 52;
+    SYS_ACCEPT4 = 288;
+    # v6.6.5 — the SEND side of the socket band, the truncate pair, memfd and the two
+    # scheduler primitives. Every one of these was NAMELESS in both Linux peers, so a
+    # consumer had no choice but to hardcode the x86 number — and an unnamed number is
+    # exactly what the ELF-aarch64 raw-literal diagnostic cannot see (its table is derived
+    # from names DECLARED IN BOTH peers). Measured under qemu-aarch64 before the fix:
+    # raw 319 was ENOSYS, raw 77 ran **tee**, raw 46 ran **ftruncate**, raw 44 ran fstatfs,
+    # raw 35 ran unlinkat(0,NULL,0). CHANGELOG [6.6.5]
+    SYS_SENDTO = 44;
+    SYS_SENDMSG = 46;
+    SYS_TRUNCATE = 76;
+    SYS_FTRUNCATE = 77;
+    SYS_MEMFD_CREATE = 319;
+    SYS_NANOSLEEP = 35;
+    SYS_SCHED_YIELD = 24;
+    # v6.6.6 — the statfs pair, nameless in BOTH Linux peers until now. That is why yukti
+    # hardcoded the numbers, and on aarch64 its native 43 was reissued as **accept** by the
+    # ESYSXLAT compat row (measured under qemu-aarch64: errno 14 from every
+    # `filesystem_usage` call on ARM since v6.2.10). Naming it here is half the fix; the
+    # aarch64 peer borrows THESE numbers and two new ESYSXLAT rows renumber them.
+    # CHANGELOG [6.6.6]
+    SYS_STATFS = 137;
+    SYS_FSTATFS = 138;
+    # v6.6.8 — namespaces, root, capabilities, cross-process memory and mknodat, nameless in
+    # BOTH Linux peers until now. kavach, takumi, shakti, mirshi and vani each hardcoded a
+    # number, and on aarch64 every one of those numbers ran a different call (161 sethostname,
+    # 272 kcmp, 155 getpgid, 125/126 sched_get_priority_max/min — qemu-aarch64 -strace). The
+    # aarch64 peer borrows THESE numbers and ESYSXLAT renumbers them. CHANGELOG [6.6.8]
+    SYS_UNSHARE = 272;
+    SYS_CHROOT = 161;
+    SYS_PIVOT_ROOT = 155;
+    SYS_CAPGET = 125;
+    SYS_CAPSET = 126;
+    SYS_PROCESS_VM_READV = 310;
+    SYS_PROCESS_VM_WRITEV = 311;
+    SYS_MKNODAT = 259;
+    # 6.6.12 — the xattr family, fchown, statx and getrlimit: NO NAME in either Linux peer until
+    # now, so consumers wrote numbers (kriya's aarch64 arm returned -ENOSYS by hand for the four
+    # xattr calls it needed). The aarch64 peer spells these through the private alias band —
+    # see its comment — and lib/syscalls_linux_common.cyr carries the wrappers. CHANGELOG [6.6.12]
+    SYS_SETXATTR = 188;
+    SYS_LSETXATTR = 189;
+    SYS_FSETXATTR = 190;
+    SYS_GETXATTR = 191;
+    SYS_LGETXATTR = 192;
+    SYS_FGETXATTR = 193;
+    SYS_LISTXATTR = 194;
+    SYS_LLISTXATTR = 195;
+    SYS_FLISTXATTR = 196;
+    SYS_REMOVEXATTR = 197;
+    SYS_LREMOVEXATTR = 198;
+    SYS_FREMOVEXATTR = 199;
+    SYS_FCHOWN = 93;
+    SYS_STATX = 332;
+    SYS_GETRLIMIT = 97;
+    # v6.6.5 — peer asymmetries closed. The aarch64 peer declared all four; this one used
+    # raw literals below, so the correspondence table had no row and raw 294 on aarch64
+    # (kexec_file_load) went undiagnosed.
+    SYS_DUP3 = 292;
+    SYS_INOTIFY_INIT1 = 294;
+    SYS_INOTIFY_ADD_WATCH = 254;
+    SYS_INOTIFY_RM_WATCH = 255;
+    # v6.6.5 — the aarch64 peer has declared SYS_FACCESSAT = 269 (the x86 number, which
+    # ESYSXLAT renumbers 269→48) since v6.2.x, and this peer's silence forced a named
+    # exception into tests/gates/platform/aarch64_syscall_shadow.sh's ALLOW list: the
+    # gate's "is the declared value the x86 number for this call?" discriminator had no
+    # x86 declaration to compare against. Declaring it here retires that exception.
+    SYS_FACCESSAT = 269;
+    # 6.7.9 — ppoll, which this peer never named: the aarch64 peer has spelled it 1073 (the
+    # private alias ESYSXLAT renumbers to native 73) since v6.5.36, and yukti carried a local
+    # `SYS_PPOLL = 271` for the one raw call no wrapper covered. sys_ppoll
+    # (lib/syscalls_linux_common.cyr) issues it. CHANGELOG [6.7.9]
+    SYS_PPOLL = 271;
+    # v6.1.3 — bare-name fs syscalls + POSIX *at() family (kriya M2 surfaced).
+    SYS_LSTAT = 6;
+    SYS_RENAME = 82;
+    SYS_LINK = 86;
+    SYS_OPENAT = 257;
+    SYS_MKDIRAT = 258;
+    SYS_FCHOWNAT = 260;
+    SYS_NEWFSTATAT = 262;
+    SYS_UNLINKAT = 263;
+    SYS_RENAMEAT = 264;
+    SYS_LINKAT = 265;
+    SYS_SYMLINKAT = 266;    # → sys_symlinkat (6.7.22)
+    SYS_READLINKAT = 267;   # → sys_readlinkat (6.7.22)
+    SYS_FCHMODAT = 268;
+    SYS_UTIMENSAT = 280;
+    SYS_FCHMODAT2 = 452;    # Linux 6.6; one number on every arch → sys_fchmodat2 (6.7.22)
+}
+
+# ================================================================
+# Seccomp architecture tag (v6.6.8)
+# ================================================================
+# AUDIT_ARCH_* for the ABI this peer compiles for (x86_64: EM_X86_64 | __AUDIT_ARCH_64BIT |
+# __AUDIT_ARCH_LE). Every seccomp filter must
+# check `seccomp_data.arch` against it FIRST, or a syscall number from another ABI
+# (x32, i386 via int 0x80) slips past a number-based allow-list. kavach hand-wrote it
+# (security_seccomp_native_arch); the peer knows the value, so it names it.
+# CHANGELOG [6.6.8]
+enum AuditArch {
+    AUDIT_ARCH_NATIVE = 0xC000003E;
 }
 
 # ================================================================
@@ -123,6 +274,17 @@ enum OpenFlag {
     O_APPEND = 1024;
     O_NONBLOCK = 2048;
     O_CLOEXEC = 524288;
+    # v6.6.4: the four flags whose VALUES differ between x86_64 and arm64. These are the
+    # asm-generic/fcntl.h values (x86_64 and riscv use the generic set); arm64 overrides
+    # them in arch/arm64/include/uapi/asm/fcntl.h with a different permutation. The stdlib
+    # defined none of them, so consumers hardcoded the x86_64 numbers —
+    # patra's `O_NOFOLLOW = 131072` arrived on aarch64 as O_LARGEFILE and a symlinked WAL
+    # path was followed and its target truncated; its `O_DIRECTORY = 65536` arrived as
+    # O_DIRECT and the directory fsync got EINVAL. Spell the symbol; each peer owns its value.
+    O_DIRECT = 16384;       # 040000
+    O_LARGEFILE = 32768;    # 0100000
+    O_DIRECTORY = 65536;    # 0200000
+    O_NOFOLLOW = 131072;    # 0400000
 }
 
 # ================================================================
@@ -255,184 +417,178 @@ enum Stat {
     STAT_UID = 28;
     STAT_GID = 32;
     STAT_SIZE = 48;
+    STAT_MTIME = 88;
+    STAT_MTIME_NSEC = 96;
     STAT_BUFSZ = 144;
 }
 
 # ================================================================
 # Syscall wrappers
 # ================================================================
+# Body-identical wrappers shared with the aarch64 peer live in
+# lib/syscalls_linux_common.cyr (~46 wrappers extracted v5.11.20).
+# This peer keeps only x86_64-specific wrappers below.
 
-# File operations
-fn sys_open(path, flags, mode) {
+include "lib/syscalls_linux_common.cyr"
+
+# File operations — sys_open uses x86_64's bare SYS_OPEN; aarch64
+# routes through openat(AT_FDCWD).
+#io
+fn sys_open(path, flags, mode): i64 {
     return syscall(SYS_OPEN, path, flags, mode);
 }
 
-# Close a file descriptor.
-fn sys_close(fd) {
-    return syscall(SYS_CLOSE, fd);
-}
-
-# Read bytes from fd into buffer. Returns bytes read.
-fn sys_read(fd, buf, count) {
-    return syscall(SYS_READ, fd, buf, count);
-}
-
-# Write bytes from buffer to fd. Returns bytes written.
-fn sys_write(fd, buf, count) {
-    return syscall(SYS_WRITE, fd, buf, count);
+# v5.8.6: phylax #2 backfill — sys_stat / sys_fstat to match the
+# aarch64 wrapper surface (lib/syscalls_aarch64_linux.cyr:346-353).
+# Pre-v5.8.6, x86_64's stdlib defined the SYS_STAT (4) / SYS_FSTAT
+# (5) enum slots but exposed no wrapper fns; consumers calling
+# sys_stat(path, buf) portably (relying on aarch64's wrapper to
+# dispatch through the at-family) hit `undefined function 'sys_stat'`
+# warnings on x86 builds. Phylax + agnosys's src/fuse.cyr both
+# carried local backfills; v5.8.6 lets them drop those.
+#
+# x86_64 has direct stat/fstat syscalls (the aarch64 wrapper goes
+# through newfstatat with AT_FDCWD because aarch64 dropped the
+# direct stat in favor of the at-family). Both arches' wrappers
+# now have the same (path, buf) / (fd, buf) signatures — consumer
+# code is portable.
+fn sys_stat(path, buf): i64 {
+    return syscall(SYS_STAT, path, buf);
 }
 
 # Duplicate fd oldfd to newfd.
-fn sys_dup2(oldfd, newfd) {
+fn sys_dup2(oldfd, newfd): i64 {
     return syscall(SYS_DUP2, oldfd, newfd);
 }
 
 # Create a directory at path with given mode.
-fn sys_mkdir(path, mode) {
+fn sys_mkdir(path, mode): i64 {
     return syscall(SYS_MKDIR, path, mode);
 }
 
 # Remove an empty directory.
-fn sys_rmdir(path) {
+fn sys_rmdir(path): i64 {
     return syscall(SYS_RMDIR, path);
 }
 
 # Delete a file.
-fn sys_unlink(path) {
+# cx (this peer is the .cyx guest's table): cxvm translates unlink's path and serves it through
+# the host's own wrapper since 6.7.15. It answered -ENOSYS here from 6.7.12, when cxvm passed the
+# path to the host untranslated (-EFAULT, the file left), and so file_write_atomic's failure
+# cleanup left its temp on cx. CHANGELOG [6.7.12] [6.7.15]
+fn sys_unlink(path): i64 {
     return syscall(SYS_UNLINK, path);
 }
 
+# v6.2.14: flush a file's data + metadata to stable storage (the durability half
+# of the atomic write-tmp + fsync + rename pattern). Returns 0 / -errno. The bare
+# wrapper hides the per-arch number (74 x86_64 / 82 aarch64) — calling syscall(74)
+# directly on aarch64 hits sched_yield (which returns 0 → a silently-fake fsync).
+# See proposal 2026-05-20-syscalls-fsync-stdlib.md.
+fn sys_fsync(fd): i64 {
+    return syscall(SYS_FSYNC, fd);
+}
+
+# v6.2.14: flush file DATA only (not metadata) — slightly less I/O; for append-only
+# logs that don't need mtime/atime durability.
+fn sys_fdatasync(fd): i64 {
+    return syscall(SYS_FDATASYNC, fd);
+}
+
+# Change a file's owner/group, relative to `dirfd`. The ONE wrapped primitive of
+# the chown family: with AT_FDCWD + AT_SYMLINK_NOFOLLOW it gives lchown semantics,
+# with AT_FDCWD + 0 it gives chown, and with a real dirfd it gives the *at form —
+# so wrapping the legacy trio separately buys nothing. Returns 0, or -errno.
+#
+# NOT AVAILABLE ON aarch64 (Linux or macOS-arm64), by construction rather than
+# oversight: aarch64's native fchownat is 54, which the backend's setsockopt shim
+# (`54 -> 208`, src/backend/aarch64/emit.cyr:840) unconditionally rewrites, and that
+# shim is load-bearing for 51 ecosystem repos incl. consumer-authored source. The
+# usual house fallback (use the x86 number, 260) collides with aarch64's own
+# SYS_WAIT4 = 260. See the disproven-steps banner on roadmap.md's W1 item 1 — the
+# aarch64 arm needs a sentinel-number decision and stubs to -ENOSYS until then.
+# CHANGELOG [6.5.7]
+fn sys_fchownat(dirfd, path, uid, gid, flags): i64 {
+    return syscall(SYS_FCHOWNAT, dirfd, path, uid, gid, flags);
+}
+
+# Create a symbolic link at `linkpath` pointing to `target`.
+# Returns 0 on success, negative errno on failure.
+fn sys_symlink(target, linkpath): i64 {
+    return syscall(SYS_SYMLINK, target, linkpath);
+}
+
+# v6.1.3 — bare-name fs peers (x86_64 has the direct syscalls; the
+# aarch64 peer routes these through the at-family). Hard-link, stat
+# that does NOT follow symlinks, and rename.
+fn sys_link(oldpath, newpath): i64 {
+    return syscall(SYS_LINK, oldpath, newpath);
+}
+# lstat(path, buf) — stat that does NOT follow a trailing symlink.
+fn sys_lstat(path, buf): i64 {
+    return syscall(SYS_LSTAT, path, buf);
+}
+# rename(oldpath, newpath) — single-filesystem rename/move.
+fn sys_rename(oldpath, newpath): i64 {
+    return syscall(SYS_RENAME, oldpath, newpath);
+}
+
+# Read the target of a symbolic link into `buf` (cap `bufsize`).
+# Returns the number of bytes placed in buf (no null terminator),
+# or negative errno on failure. Buf is NOT null-terminated by the
+# kernel — caller must store0 if used as a cstring.
+fn sys_readlink(path, buf, bufsize): i64 {
+    return syscall(SYS_READLINK, path, buf, bufsize);
+}
+
 # Change file permissions.
-fn sys_chmod(path, mode) {
+fn sys_chmod(path, mode): i64 {
     return syscall(SYS_CHMOD, path, mode);
 }
 
 # Check file access permissions.
-fn sys_access(path, mode) {
+fn sys_access(path, mode): i64 {
     return syscall(SYS_ACCESS, path, mode);
 }
 
 # Process operations
-fn sys_fork() {
+fn sys_fork(): i64 {
     return syscall(SYS_FORK);
 }
 
-# Terminate process with exit code.
-fn sys_exit(code) {
-    syscall(SYS_EXIT, code);
-    return 0;
-}
-
-# execve: replace process image. argv and envp are null-terminated arrays of pointers.
-fn sys_execve(path, argv, envp) {
-    return syscall(SYS_EXECVE, path, argv, envp);
-}
-
 # pipe: create pipe, fds[0]=read end, fds[1]=write end
-fn sys_pipe(fds) {
+# cx: -ENOSYS, and `fds` is left as it was. cxvm passes the fd-pair buffer to the host
+# untranslated (a guest offset: -EFAULT). CHANGELOG [6.7.12]
+fn sys_pipe(fds): i64 {
+    #ifdef CYRIUS_TARGET_CX
+    return 0 - 38;
+    #endif
     return syscall(SYS_PIPE, fds);
 }
 
-# Get current process ID.
-fn sys_getpid() {
-    return syscall(SYS_GETPID);
-}
-
-# Get parent process ID.
-fn sys_getppid() {
-    return syscall(SYS_GETPPID);
-}
-
-# Send signal to process.
-fn sys_kill(pid, sig) {
-    return syscall(SYS_KILL, pid, sig);
-}
-
 # Wait for a signal.
-fn sys_pause() {
+fn sys_pause(): i64 {
     return syscall(SYS_PAUSE);
 }
 
-# Create a new session.
-fn sys_setsid() {
-    return syscall(SYS_SETSID);
-}
+# sys_setsid / sys_waitpid / WIFEXITED / WEXITSTATUS / WIFSIGNALED /
+# WTERMSIG / sys_getuid / sys_getgid / sys_geteuid / sys_getegid /
+# sys_setuid / sys_setgid / sys_setgroups / sys_setresuid /
+# sys_setresgid all moved to lib/syscalls_linux_common.cyr at v5.11.20.
 
-# waitpid via wait4 with rusage=NULL
-fn sys_waitpid(pid, status_ptr, options) {
-    return syscall(SYS_WAIT4, pid, status_ptr, options, 0);
-}
-
-# Wait status macros
-fn WIFEXITED(status) {
-    if ((status & 0x7F) == 0) { return 1; }
-    return 0;
-}
-
-# Get exit status from wait status.
-fn WEXITSTATUS(status) {
-    return (status >> 8) & 0xFF;
-}
-
-# Check if child was killed by signal.
-fn WIFSIGNALED(status) {
-    var sig = status & 0x7F;
-    if (sig > 0) {
-        if (sig != 0x7F) { return 1; }
-    }
-    return 0;
-}
-
-# Get signal number from wait status.
-fn WTERMSIG(status) {
-    return status & 0x7F;
-}
-
-# Identity
-fn sys_getuid() { return syscall(SYS_GETUID); }
-# Get group ID.
-fn sys_getgid() { return syscall(SYS_GETGID); }
-# Get effective user ID.
-fn sys_geteuid() { return syscall(SYS_GETEUID); }
-# Get effective group ID.
-fn sys_getegid() { return syscall(SYS_GETEGID); }
-# Set user ID.
-fn sys_setuid(uid) { return syscall(SYS_SETUID, uid); }
-# Set group ID.
-fn sys_setgid(gid) { return syscall(SYS_SETGID, gid); }
-# sys_setgroups syscall wrapper.
-fn sys_setgroups(size, list) { return syscall(SYS_SETGROUPS, size, list); }
-
-# Mount
-fn sys_mount(source, target, fstype, flags, data) {
-    return syscall(SYS_MOUNT, source, target, fstype, flags, data);
-}
-
-# Unmount a filesystem.
-fn sys_umount2(target, flags) {
-    return syscall(SYS_UMOUNT2, target, flags);
-}
-
-# Sync + reboot
-fn sys_sync() {
-    syscall(SYS_SYNC);
-    return 0;
-}
-
-# sys_reboot syscall wrapper.
-fn sys_reboot(cmd) {
-    return syscall(SYS_REBOOT, LINUX_REBOOT_MAGIC1, LINUX_REBOOT_MAGIC2, cmd, 0);
-}
+# sys_prctl / sys_seccomp / sys_execveat / sys_mount / sys_umount2 /
+# sys_sync / sys_reboot moved to lib/syscalls_linux_common.cyr at v5.11.20.
 
 # Signal operations
-fn sigset_new() {
+fn sigset_new(): i64 {
     var set = alloc(8);
+    if (set == 0) { return 0; }
     store64(set, 0);
     return set;
 }
 
 # sigset_add syscall wrapper.
-fn sigset_add(set, signum) {
+fn sigset_add(set, signum): i64 {
     var mask = load64(set);
     mask = mask | (1 << (signum - 1));
     store64(set, mask);
@@ -440,53 +596,58 @@ fn sigset_add(set, signum) {
 }
 
 # sigset_has syscall wrapper.
-fn sigset_has(set, signum) {
+fn sigset_has(set, signum): i64 {
     var mask = load64(set);
     if ((mask & (1 << (signum - 1))) != 0) { return 1; }
     return 0;
 }
 
-# sys_sigprocmask syscall wrapper.
-fn sys_sigprocmask(how, set, oldset) {
-    return syscall(SYS_RT_SIGPROCMASK, how, set, oldset, 8);
-}
+# sys_sigprocmask / sys_signalfd / sys_epoll_create moved to
+# lib/syscalls_linux_common.cyr at v5.11.20.
 
-# sys_signalfd syscall wrapper.
-fn sys_signalfd(fd, mask, flags) {
-    return syscall(SYS_SIGNALFD4, fd, mask, 8, flags);
-}
-
-# Epoll
-fn sys_epoll_create() {
-    return syscall(SYS_EPOLL_CREATE1, EPOLL_CLOEXEC);
-}
-
-# epoll_event: { u32 events, u64 data } = 12 bytes
-fn epoll_event_new(events, data) {
+# epoll_event: { u32 events, u64 data } = 12 bytes. A new one, filled by epoll_event_set (16
+# bytes allocated). Returns the event, or 0 when the allocation fails.
+fn epoll_event_new(events, data): i64 {
     var ev = alloc(16);
+    if (ev == 0) { return 0; }
+    return epoll_event_set(ev, events, data);
+}
+
+# The size of one epoll_event on x86_64 Linux — the array stride sys_epoll_wait writes at. The
+# struct is EPOLL_PACKED here, { u32 events, u64 data @4 }: 12 bytes (16 on aarch64, where it is
+# not packed). CHANGELOG [6.7.12]
+const EPOLL_EVENT_SIZE = 12;
+
+# The events mask of the epoll_event at `ev` (one element of a sys_epoll_wait array, or an
+# epoll_event_new result).
+fn epoll_event_events(ev): i64 { return load32(ev); }
+
+# The u64 data of the epoll_event at `ev` — at offset 4 on x86_64 (the packed layout
+# epoll_event_new writes). Step through a sys_epoll_wait array by EPOLL_EVENT_SIZE.
+fn epoll_event_data(ev): i64 { return load64(ev + 4); }
+
+# Fill the epoll_event at `ev`, a buffer the caller owns (a stack `var ev[16]`, at least
+# EPOLL_EVENT_SIZE bytes): `events` at 0 and `data` at offset 4 (x86_64's packed layout).
+# Returns ev, for sys_epoll_ctl. The allocation-free twin of epoll_event_new. CHANGELOG [6.7.14]
+fn epoll_event_set(ev, events, data): i64 {
     store32(ev, events);
     store64(ev + 4, data);
     return ev;
 }
 
-# Control epoll: add/mod/del fd.
-fn sys_epoll_ctl(epfd, op, fd, event) {
-    return syscall(SYS_EPOLL_CTL, epfd, op, fd, event);
-}
+# sys_epoll_ctl moved to lib/syscalls_linux_common.cyr at v5.11.20.
 
 # Wait for epoll events.
-fn sys_epoll_wait(epfd, events, maxevents, timeout) {
+fn sys_epoll_wait(epfd, events, maxevents, timeout): i64 {
     return syscall(SYS_EPOLL_WAIT, epfd, events, maxevents, timeout);
 }
 
-# Timers
-fn sys_timerfd_create(clockid, flags) {
-    return syscall(SYS_TIMERFD_CREATE, clockid, flags);
-}
+# sys_timerfd_create moved to lib/syscalls_linux_common.cyr at v5.11.20.
 
 # itimerspec: { interval: {sec, nsec}, value: {sec, nsec} } = 32 bytes
-fn timerspec_new(interval_sec, initial_sec) {
+fn timerspec_new(interval_sec, initial_sec): i64 {
     var ts = alloc(32);
+    if (ts == 0) { return 0; }
     store64(ts, interval_sec);
     store64(ts + 8, 0);
     store64(ts + 16, initial_sec);
@@ -494,27 +655,24 @@ fn timerspec_new(interval_sec, initial_sec) {
     return ts;
 }
 
-# Set timer expiration.
-fn sys_timerfd_settime(fd, flags, new_value, old_value) {
-    return syscall(SYS_TIMERFD_SETTIME, fd, flags, new_value, old_value);
-}
+# sys_timerfd_settime moved to lib/syscalls_linux_common.cyr at v5.11.20.
 
 # timerfd_drain syscall wrapper.
-fn timerfd_drain(fd) {
-    var buf[1];
+fn timerfd_drain(fd): i64 {
+    var buf[8];
     var n = sys_read(fd, &buf, 8);
     if (n == 8) { return load64(&buf); }
     return 0;
 }
 
 # Utility
-fn is_err(ret) {
+fn is_err(ret): i64 {
     if (ret < 0) { return 1; }
     return 0;
 }
 
 # err_code syscall wrapper.
-fn err_code(ret) {
+fn err_code(ret): i64 {
     return 0 - ret;
 }
 
@@ -528,9 +686,18 @@ enum InotifyEvent {
     IN_CLOSE_WRITE = 8;
 }
 
-# SYS_INOTIFY_INIT1 = 294, SYS_INOTIFY_ADD_WATCH = 254, SYS_INOTIFY_RM_WATCH = 255
-fn sys_inotify_init() { return syscall(294, 0); }
+# Create an inotify instance (v6.6.5: the three raw literals here are SYS_* names now —
+# the numbers are declared above, so the correspondence table gains their rows and a
+# consumer writing raw 294 on aarch64 is told it means kexec_file_load there).
+fn sys_inotify_init(): i64 { return syscall(SYS_INOTIFY_INIT1, 0); }
 # Add a watch on a path for inotify events
-fn sys_inotify_add_watch(fd, path, mask) { return syscall(254, fd, path, mask); }
+fn sys_inotify_add_watch(fd, path, mask): i64 { return syscall(SYS_INOTIFY_ADD_WATCH, fd, path, mask); }
 # Remove an inotify watch
-fn sys_inotify_rm_watch(fd, wd) { return syscall(255, fd, wd); }
+fn sys_inotify_rm_watch(fd, wd): i64 { return syscall(SYS_INOTIFY_RM_WATCH, fd, wd); }
+
+# sys_getdents64 / sys_getrandom / sys_landlock_create_ruleset /
+# sys_landlock_add_rule / sys_landlock_restrict_self / sys_socket /
+# sys_connect / sys_recvfrom / sys_recvmsg / sys_bind moved to
+# lib/syscalls_linux_common.cyr at v5.11.20.
+
+# sys_listen / sys_accept4 also moved to syscalls_linux_common.cyr at v5.11.20.

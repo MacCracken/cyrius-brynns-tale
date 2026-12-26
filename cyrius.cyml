@@ -5,7 +5,7 @@ description = "Brynn's Tale — original mythic-modern game in Cyrius. A wife us
 license = "GPL-3.0-only"
 repository = "https://github.com/MacCracken/cyrius-brynns-tale"
 language = "cyrius"
-cyrius = "5.7.9"
+cyrius = "6.7.24"
 
 # Brynn's Tale is original IP. Pivoted from "Braid reimplementation from
 # observation" on 2026-04-26 — see docs/adr/0003-pivot-to-original-mythic-modern-ip.md.
@@ -17,49 +17,33 @@ cyrius = "5.7.9"
 #   Act 2 — Husband's Tale (forward narrative; Bleed + irreversible-forward)
 #   Act 3 — THEM (NG+, full toolkit, alchemical rebis after Phoenix-rebirth)
 #
-# Dep chain:
+# Libraries the design calls for. None is used yet:
 #   mabda       — GPU rendering (sprite + parallax + Bleed visual register)
-#   kiran       — game engine (ECS, scene hierarchy, input)
+#   sankoch     — save-file compression (act state, NG+ unlock, merger flag)
+#   sigil       — save-file integrity hash
 #   impetus     — physics (platforming + boss-fight verb composition)
 #   shravan     — audio codec (original score + ambient + Phoenix-rebirth bespoke music)
 #   hisab       — vector / transform math
-#   sankoch     — save-file compression (act state, NG+ unlock, merger flag)
-#   sigil       — save-file integrity hash
-#   all folded into Cyrius stdlib as of v5.6.x; stdlib list below is enough
+#   kiran       — game engine (ECS, scene hierarchy, input); still a Rust crate,
+#                 so it has to be ported before the game can use it
+#
+# mabda, sankoch and sigil come with the Cyrius toolchain: add the name to
+# [deps] stdlib below. impetus, shravan and hisab are Cyrius libraries of their
+# own: declare each in a [deps.<name>] block (git, tag, modules). Add either one
+# together with the first code that calls it: a module that nothing calls still
+# makes every build without CYRIUS_DCE=1 larger.
 
 [build]
 entry = "src/main.cyr"
-test = "src/test.cyr"
-output = "cyrius-brynns-tale"
+output = "build/cyrius-brynns-tale"
 
-# Stdlib list for the scaffold only — trimmed to what's actually
-# folded into Cyrius stdlib today (verified against `cyrius init`
-# defaults at v5.7.9, plus the game-specific extensions we know we'll need:
-# mabda for GPU, sankoch + sigil for save-file work). Sibling crates not
-# yet folded (hisab, shravan, kiran, impetus) will join either as stdlib
-# additions (same path sankoch / sigil / patra took) or as
-# `[deps.<name>]` git blocks when gameplay code that uses them lands.
-# Adding them pre-emptively breaks `cyrius deps` because the resolver
-# won't find them in the cache yet.
+# What src/main.cyr calls: println (string), alloc_init (alloc) and
+# sys_exit_group (syscalls). `cyrius deps` copies these three and every file
+# they include into lib/, and records the checksums in cyrius.lock.
 [deps]
-stdlib = [
-    "syscalls",
-    "alloc",
-    "fmt",
-    "io",
-    "fs",
-    "str",
-    "string",
-    "vec",
-    "args",
-    "hashmap",
-    "process",
-    "thread",
-    "fnptr",
-    "chrono",
-    "tagged",
-    "assert",
-    "mabda",
-    "sankoch",
-    "sigil",
-]
+stdlib = ["string", "alloc", "syscalls"]
+
+# Only for `cyrius test`, `cyrius fuzz` and `cyrius bench`; never in the game.
+[test]
+files = ["src/test.cyr"]
+stdlib = ["assert", "bench"]

@@ -1,13 +1,27 @@
 # cyrius-brynns-tale benchmarks
 # Stdlib auto-included via cyrius.cyml
 
-fn bench_noop() { return 0; }
+# The measured operation: an empty call, to be replaced by real work.
+fn bench_noop(): i64 { return 0; }
 
-fn main() {
+# Times 1,000,000 calls in one batch and prints the cost of one.
+fn main(): i64 {
     alloc_init();
-    bench("noop", &bench_noop, 1000000);
+    var b = bench_new("noop");
+    bench_batch_start(b);
+    var i = 0;
+    while (i < 1000000) {
+        bench_noop();
+        i = i + 1;
+    }
+    bench_batch_stop(b, 1000000);
+    bench_report(b);
     return 0;
 }
 
-var r = main();
-syscall(60, r);
+# Ends the process with main's result.
+fn _entry(): i64 {
+    return sys_exit_group(main());
+}
+
+_entry();

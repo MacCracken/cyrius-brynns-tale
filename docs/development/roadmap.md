@@ -22,8 +22,8 @@ The pre-pivot M1–M7 sequence (rewind buffer → world 1 gray-box → worlds 2�
 
 - `cyrius init cyrius-braid` (pre-pivot name) + library-binary manifest tuning
 - Pre-pivot ADRs 0001 (reimplementation thesis) + 0002 (original assets) — now superseded
-- Docs scaffolded per [first-party-documentation.md](https://github.com/MacCracken/agnosticos/blob/main/docs/development/applications/first-party-documentation.md)
-- Registered in [shared-crates.md](https://github.com/MacCracken/agnosticos/blob/main/docs/development/applications/shared-crates.md) under Non-Library Projects
+- Docs scaffolded per agnosticos's `first-party-documentation.md`
+- Registered in agnosticos's `shared-crates.md` under Non-Library Projects
 
 ### M0.5 — Pivot landing (v0.1.0, no version bump) — ✅ shipped 2026-04-26
 
@@ -31,7 +31,7 @@ The pre-pivot M1–M7 sequence (rewind buffer → world 1 gray-box → worlds 2�
 - ADRs 0003–0007 written; ADRs 0001–0002 marked Superseded (retained as historical record)
 - CLAUDE.md, README.md, CHANGELOG.md, `cyrius.cyml` description, `state.md`, this roadmap rewritten
 - **Directory + package rename completed** — `cyrius-braid` → `cyrius-brynns-tale` across local directory, `cyrius.cyml [package].name` + `[build].output`, repository URL, source comments. Stale pre-pivot binary cleaned. Agnosticos sibling references swept (shared-crates.md, MEMORY.md, articles/_outlines.md §5, summer-2026-arc.md).
-- **Remaining**: GitHub remote creation (`MacCracken/cyrius-brynns-tale`) and first push are user-side ops when ready.
+- First push to GitHub (`MacCracken/cyrius-brynns-tale`) on 2026-04-28
 
 ### M1 — Time-rewind ring buffer + determinism (v0.2.0)
 

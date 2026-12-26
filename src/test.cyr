@@ -1,11 +1,14 @@
-# cyrius-brynns-tale — top-level test entry (referenced by cyrius.cyml [build].test).
+# cyrius-brynns-tale — top-level test entry (referenced by cyrius.cyml [test].files).
 # For unit tests, prefer adding cases to tests/cyrius-brynns-tale.tcyr.
 
-include "lib/syscalls.cyr"
-
-fn main() {
+# Checks nothing yet: it passes when it compiles and exits.
+fn main(): i64 {
     return 0;
 }
 
-var r = main();
-syscall(SYS_EXIT, r);
+# Ends the process with main's result.
+fn _entry(): i64 {
+    return sys_exit_group(main());
+}
+
+_entry();

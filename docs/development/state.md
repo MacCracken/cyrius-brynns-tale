@@ -8,11 +8,11 @@
 
 ## Version
 
-**0.1.0** — scaffolded 2026-04-23 via `cyrius init cyrius-braid`; renamed and pivoted to *Brynn's Tale* on 2026-04-26 with story / structure / mechanics framework documented across ADRs 0003–0007. Visual + iconographic + audio register added 2026-04-27 across ADRs 0008–0011. No gameplay code yet.
+**0.1.0** — scaffolded 2026-04-23 via `cyrius init cyrius-braid`; renamed and pivoted to *Brynn's Tale* on 2026-04-26 with story / structure / mechanics framework documented across ADRs 0003–0007. Visual + iconographic + audio register added 2026-04-27 across ADRs 0008–0011. No gameplay code yet, and nothing tagged or released.
 
 ## Toolchain
 
-- **Cyrius pin**: `5.6.19` (in `cyrius.cyml [package].cyrius`)
+- **Cyrius pin**: `6.7.24` (in `cyrius.cyml [package].cyrius`), since 2026-12-24; `5.7.9` before
 
 ## Milestones
 
@@ -34,7 +34,9 @@ Immediate post-pivot sequence:
 
 ## Source
 
-_Scaffold only. Line counts populate as modules land._
+_Scaffold only: `src/main.cyr` prints one line. Line counts populate as modules land._
+
+x86_64 binary at the pin above: 41,664 bytes, or 8,712 bytes with `CYRIUS_DCE=1`, which is how the release workflow builds it.
 
 Planned modules (post-pivot):
 
@@ -52,15 +54,24 @@ Planned modules (post-pivot):
 
 ## Tests
 
-- `tests/main.tcyr` — unit tests (not yet written)
-- `tests/determinism.tcyr` — three invariants (lands with M1 + A2):
+- `tests/cyrius-brynns-tale.tcyr` — smoke suite, 3 assertions on the language and the stdlib; no game code to test yet
+- `src/test.cyr` — top-level entry, checks nothing yet
+- `tests/cyrius-brynns-tale.fcyr` — fuzz stub
+- `tests/cyrius-brynns-tale.bcyr` — benchmark stub, times an empty call
+- `tests/determinism.tcyr` — not written; three invariants (lands with M1 + A2):
   - Brynn invariant: rewind-forward-rewind is byte-identical
   - Husband invariant: Bleed shows the same memory in the same place across runs
   - THEM invariant: compounded rewind+Bleed in NG+ is still deterministic
 
 ## Dependencies
 
-All folded into Cyrius stdlib at the versions pinned in the manifest. No external git deps.
+The code uses three stdlib modules (`string`, `alloc`, `syscalls`); the tests, the fuzz stub and the benchmark add `assert` and `bench`. `lib/` holds these five and every file they include, 21 in all, copied from the toolchain; `cyrius.lock` records their checksums. No external git deps.
+
+None of the libraries that the design calls for is used yet:
+
+- **mabda**, **sankoch**, **sigil** — come with the Cyrius toolchain. Add the name to `[deps] stdlib`.
+- **impetus**, **shravan**, **hisab** — Cyrius libraries in repositories of their own, outside the toolchain. Each needs a `[deps.<name>]` block.
+- **kiran** — still a Rust crate (1.1.0). It has to be ported to Cyrius before the game can use it.
 
 ## Documentation trail
 
@@ -79,7 +90,6 @@ Per-world / per-boss / per-verb design notes accumulate in `docs/design/` as imp
 
 ## Next
 
-1. **GitHub remote** — when ready to push, create `MacCracken/cyrius-brynns-tale` on GitHub; the local directory + `cyrius.cyml` already point there. `git init` + first push is a user-side operation.
-2. **M1 — time-rewind ring buffer.** Unchanged technical foundation. Bounded-arena allocation, full-world-state capture per frame, deterministic replay; lays the groundwork for both Brynn's six variants and the NG+ composition.
-3. **A1.W1 gray-box** proving the base rewind integrates with Memento-form storytelling (backward narrative, world-1 onboarding).
-4. **Original launch article** — working title TBD; replaces the pre-pivot *"Braid in Cyrius: a homage..."* outline. The article is now about *Brynn's Tale* on its own terms (mythic-modern register, diptych-becoming-triptych structure, alchemical-wedding ending). Reframe captured in `agnosticos/docs/articles/_outlines.md` §5.
+1. **M1 — time-rewind ring buffer.** Unchanged technical foundation. Bounded-arena allocation, full-world-state capture per frame, deterministic replay; lays the groundwork for both Brynn's six variants and the NG+ composition.
+2. **A1.W1 gray-box** proving the base rewind integrates with Memento-form storytelling (backward narrative, world-1 onboarding).
+3. **Original launch article** — working title TBD; replaces the pre-pivot *"Braid in Cyrius: a homage..."* outline. The article is now about *Brynn's Tale* on its own terms (mythic-modern register, diptych-becoming-triptych structure, alchemical-wedding ending). The outline that held the reframe (agnosticos `docs/articles/_outlines.md` §5) was taken out of that repository on 2026-07-07.

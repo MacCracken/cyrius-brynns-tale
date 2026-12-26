@@ -1,13 +1,25 @@
 # cyrius-brynns-tale test suite
 # Stdlib auto-included via cyrius.cyml
 
-fn main() {
+# Runs every group; returns the number of failed assertions.
+fn main(): i64 {
     alloc_init();
     test_group("smoke");
-    assert(1, "true is true");
     assert_eq(1 + 1, 2, "math works");
+    assert_eq(strlen("brynn"), 5, "strlen counts the bytes of a literal");
+    var p = alloc(16);
+    store64(p + 8, 42);
+    assert_eq(load64(p + 8), 42, "a block from alloc holds what was stored");
     return assert_summary();
 }
 
-var exit_code = main();
-syscall(60, exit_code);
+# Exits 1 on any failure. An exit status has 8 bits, so the bare count would
+# read as a pass at 256 failures.
+fn _entry(): i64 {
+    if (main() != 0) {
+        return sys_exit_group(1);
+    }
+    return sys_exit_group(0);
+}
+
+_entry();

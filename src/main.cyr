@@ -1,11 +1,17 @@
 # cyrius-brynns-tale — main entry point
 # Stdlib auto-included via cyrius.cyml
 
-fn main() {
+# Prints the scaffold's greeting. Its return value is the exit status.
+fn main(): i64 {
     alloc_init();
     println("hello from cyrius-brynns-tale");
     return 0;
 }
 
-var r = main();
-syscall(SYS_EXIT, r);
+# Ends the process with main's result. sys_exit_group, not syscall(SYS_EXIT, ..):
+# on Linux that one ends only the calling thread.
+fn _entry(): i64 {
+    return sys_exit_group(main());
+}
+
+_entry();

@@ -25,7 +25,7 @@ The husband's shadow-self boss requires **die-to-merge**, not defeat. Phoenix-re
 
 ## Dependencies
 
-All first-party, all Cyrius-native:
+All first-party. The scaffold uses none of them yet. **kiran** is still a Rust crate and has to be ported to Cyrius before the game can use it; the others are Cyrius libraries, and mabda, sankoch and sigil come with the Cyrius toolchain.
 
 | Subsystem | Purpose |
 |-----------|---------|
@@ -44,22 +44,26 @@ No C. No FFI. Cyrius stdlib + sibling Cyrius crates, end to end.
 ```sh
 cyrius deps
 cyrius build src/main.cyr build/cyrius-brynns-tale
-cyrius test src/test.cyr
+cyrius test
 ```
 
 ## Status
 
-**0.1.0 — scaffold.** Module skeletons + ADR set + design framework documented. Pre-pivot scaffold (M1–M7 sequence) replaced by per-act milestone breakdown ([roadmap](docs/development/roadmap.md)).
+**0.1.0 — scaffold.** The program prints one line; there is no gameplay code yet. ADR set + design framework documented. Pre-pivot scaffold (M1–M7 sequence) replaced by per-act milestone breakdown ([roadmap](docs/development/roadmap.md)).
 
 ## Design framework
 
-Five active ADRs document the framework end-to-end:
+Nine active ADRs document the framework end-to-end:
 
 - [ADR 0003 — Pivot to original mythic-modern IP "Brynn's Tale"](docs/adr/0003-pivot-to-original-mythic-modern-ip.md)
 - [ADR 0004 — Two-perspective diptych structure](docs/adr/0004-two-perspective-diptych-structure.md)
 - [ADR 0005 — Verb sets per half](docs/adr/0005-verb-sets-per-half.md)
 - [ADR 0006 — Boss tier philosophy](docs/adr/0006-boss-tier-philosophy.md)
 - [ADR 0007 — Phoenix-rebirth and rebis integration](docs/adr/0007-phoenix-rebirth-and-rebis-integration.md)
+- [ADR 0008 — Visual register: Byzantine icon + modern line + life-like grounding](docs/adr/0008-visual-register-byzantine-icon-modern-line-life-like-grounding.md)
+- [ADR 0009 — Metal hierarchy as iconographic vocabulary, and the composite weapon](docs/adr/0009-metal-hierarchy-composite-weapon.md)
+- [ADR 0010 — Dashuri, dove iconography, and the silent-coo audio rule](docs/adr/0010-dashuri-dove-iconography-final-coo.md)
+- [ADR 0011 — Musical cue grammar: iso-polyphony, modal coding, withheld cadence](docs/adr/0011-musical-cue-grammar.md)
 
 ADRs 0001 and 0002 are superseded; retained as historical record of the pre-pivot framing.
 
